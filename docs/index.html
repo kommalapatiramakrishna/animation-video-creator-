@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animation Video Creator — Open-Source Short Studio</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ffd447;
+      --accent2: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 520px at 15% 10%, rgba(56, 189, 248, 0.15), transparent 60%),
+        radial-gradient(800px 500px at 85% 90%, rgba(255, 212, 71, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 24px;
+      align-items: start;
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    header p { margin: 3px 0 0; font-size: 0.86rem; color: var(--muted); }
+    .gh-link {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.05);
+    }
+    .gh-link:hover { border-color: var(--accent2); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .stage-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #03060f;
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.06);
+      position: relative;
+    }
+    canvas {
+      max-height: 600px;
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255,255,255,0.12); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #eab308);
+      color: #0b1120;
+      border-color: transparent;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
+    label { font-size: 0.74rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    input[type="text"], textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(7, 11, 22, 0.85);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 112px; resize: vertical; line-height: 1.45; }
+    .status { font-size: 0.82rem; color: var(--muted); margin-top: 10px; min-height: 18px; }
+    .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      canvas { max-height: 460px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Animation Video Creator</h1>
+        <p>Free, open-source 9:16 short video studio — preview live &amp; export video, thumbnail, and SEO pack right in your browser.</p>
+      </div>
+      <a class="gh-link" href="https://github.com/kommalapatiramakrishna/animation-video-creator-" target="_blank" rel="noopener">View on GitHub ↗</a>
+    </header>
+
+    <section class="card">
+      <div class="stage-wrap">
+        <canvas id="stage" width="1080" height="1920"></canvas>
+      </div>
+      <div class="controls">
+        <button id="playBtn" class="btn-primary">▶ Play Preview</button>
+        <button id="restartBtn">↺ Restart</button>
+        <button id="muteBtn">🔊 Sound On</button>
+        <button id="exportVideoBtn" class="btn-gold">⬇ Record &amp; Download Video (.webm)</button>
+      </div>
+      <div class="status" id="status">Customize your title, script, brand, and theme on the right—then preview or download all 3 assets.</div>
+    </section>
+
+    <aside class="card">
+      <div class="field">
+        <label>Title / Hook</label>
+        <input id="titleInput" type="text" value="HOW BEES MAKE HONEY" />
+      </div>
+      <div class="field">
+        <label>Narration Script (Synced to Captions)</label>
+        <textarea id="scriptInput">Did you know bees visit two million flowers just to make one pound of honey? Every single drop takes incredible teamwork inside the hive. Follow for more amazing science shorts!</textarea>
+      </div>
+      <div class="field">
+        <label>Top Brand Badge</label>
+        <input id="brandInput" type="text" value="ANIMATION STUDIO" />
+      </div>
+      <div class="field">
+        <label>Visual Theme</label>
+        <select id="themeSelect">
+          <option value="ocean">Ocean (Deep Blue &amp; Cyan)</option>
+          <option value="jungle">Jungle (Emerald &amp; Gold)</option>
+          <option value="cosmos">Cosmos (Violet &amp; Starlight)</option>
+          <option value="sunset">Sunset (Crimson &amp; Amber)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Duration (Seconds)</label>
+        <select id="durSelect">
+          <option value="12">12 seconds</option>
+          <option value="15" selected>15 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+      </div>
+      <div class="dl-grid">
+        <button id="dlThumbBtn">🖼 Thumbnail (.png)</button>
+        <button id="dlSeoBtn">📄 SEO Pack (.txt)</button>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin:14px 0 0;line-height:1.5;">
+        Want neural voiceover narration &amp; H.264 <code>.mp4</code> export? Run <code>src/generate_short.py</code> locally from GitHub!
+      </p>
+    </aside>
+  </div>
+
+  <script>
+    const THEMES = {
+      ocean:  { top: '#0a3862', bot: '#030e1c', ray: '#52d0ff', accent: '#ffd447', sec: '#48e0ff' },
+      jungle: { top: '#0e3e2e', bot: '#04120e', ray: '#80e8a8', accent: '#ffd447', sec: '#5ce8ae' },
+      cosmos: { top: '#1a1244', bot: '#050712', ray: '#a280ff', accent: '#ffd447', sec: '#60deff' },
+      sunset: { top: '#4e1e22', bot: '#100810', ray: '#ffa85c', accent: '#ffd447', sec: '#ff765c' },
+    };
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const titleInput = document.getElementById('titleInput');
+    const scriptInput = document.getElementById('scriptInput');
+    const brandInput = document.getElementById('brandInput');
+    const themeSelect = document.getElementById('themeSelect');
+    const durSelect = document.getElementById('durSelect');
+    const playBtn = document.getElementById('playBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const exportVideoBtn = document.getElementById('exportVideoBtn');
+    const dlThumbBtn = document.getElementById('dlThumbBtn');
+    const dlSeoBtn = document.getElementById('dlSeoBtn');
+    const statusEl = document.getElementById('status');
+
+    let playing = false;
+    let recording = false;
+    let muted = false;
+    let elapsed = 0;
+    let lastTs = null;
+    let recorder = null;
+    let chunks = [];
+
+    let audioCtx = null, masterGain = null, mediaDest = null, lastBeat = -1;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = muted ? 0 : 0.24;
+        masterGain.connect(audioCtx.destination);
+        mediaDest = audioCtx.createMediaStreamDestination();
+        masterGain.connect(mediaDest);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playBeat(step) {
+      if (!audioCtx || muted) return;
+      const now = audioCtx.currentTime;
+      const notes = [220, 261.63, 329.63, 392.0, 329.63, 261.63];
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(notes[step % notes.length], now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+      o.connect(g); g.connect(masterGain); o.start(now); o.stop(now + 0.5);
+    }
+
+    const PARTICLES = Array.from({ length: 56 }, (_, i) => ({
+      x: ((i * 73.13) % 100) / 100,
+      y: ((i * 41.77) % 100) / 100,
+      r: 2.5 + (i % 5) * 1.5,
+      s: 0.015 + (i % 6) * 0.007,
+      p: i * 1.3,
+    }));
+
+    function getDuration() { return Number(durSelect.value) || 15; }
+    function getTheme() { return THEMES[themeSelect.value] || THEMES.ocean; }
+    function getChunks(script, dur) {
+      const words = (script || '').trim().split(/\s+/).filter(Boolean);
+      const out = [];
+      for (let i = 0; i < words.length; i += 3) out.push(words.slice(i, i + 3).join(' ').toUpperCase());
+      if (!out.length) return [];
+      const seg = dur / out.length;
+      return out.map((text, idx) => ({ text, start: idx * seg, end: (idx + 1) * seg }));
+    }
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    function drawFrame(tSec, isThumb = false) {
+      const W = canvas.width, H = canvas.height;
+      const dur = getDuration();
+      const th = getTheme();
+      const title = (titleInput.value || 'ANIMATION VIDEO').toUpperCase();
+      const brand = (brandInput.value || 'ANIMATION STUDIO').toUpperCase();
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, th.top);
+      grad.addColorStop(1, th.bot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft light rays
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const sx = 240 + i * 200 + Math.sin(tSec * 0.6 + i) * 40;
+        const rg = ctx.createLinearGradient(sx, 0, sx, H * 0.68);
+        rg.addColorStop(0, th.ray + '40');
+        rg.addColorStop(1, th.ray + '00');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(sx - 55, 0);
+        ctx.lineTo(sx + 55, 0);
+        ctx.lineTo(sx + 190, H * 0.68);
+        ctx.lineTo(sx - 120, H * 0.68);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Floating particles
+      for (const p of PARTICLES) {
+        const px = (p.x * W + Math.sin(tSec * 0.7 + p.p) * 32 + W) % W;
+        const py = ((p.y * H - tSec * H * p.s) % H + H) % H;
+        ctx.fillStyle = `rgba(255,244,200,${0.25 + 0.25 * Math.sin(tSec * 2.2 + p.p)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Orbital animated centerpiece
+      const cx = W / 2, cy = 910 + Math.sin(tSec * 1.5) * 24;
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((tSec * (i % 2 === 0 ? 0.8 : -0.55)) + i * 1.2);
+        ctx.strokeStyle = i % 2 === 0 ? th.sec : th.accent;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 165 + i * 68 + Math.sin(tSec * 2 + i) * 12, 0.2, Math.PI * 1.35);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+      glow.addColorStop(0, th.accent + 'aa');
+      glow.addColorStop(0.55, th.sec + '33');
+      glow.addColorStop(1, th.sec + '00');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cr = 92 + Math.sin(tSec * 3.5) * 10;
+      ctx.fillStyle = th.accent;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top brand badge
+      ctx.font = '800 30px Inter, system-ui, sans-serif';
+      const bw = ctx.measureText(brand).width + 64;
+      roundRect(cx - bw / 2, 118, bw, 58, 29);
+      ctx.fillStyle = 'rgba(4, 14, 28, 0.82)';
+      ctx.fill();
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = th.accent;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(brand, cx, 148);
+
+      // Headline
+      const words = title.split(/\s+/).filter(Boolean);
+      const mid = Math.max(1, Math.ceil(words.length / 2));
+      const lines = words.length > 2 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [title];
+      ctx.font = '900 96px Impact, Inter, system-ui, sans-serif';
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = '#000';
+      lines.forEach((ln, idx) => {
+        const ly = 300 + idx * 108;
+        ctx.strokeText(ln, cx, ly);
+        ctx.fillStyle = idx === 1 ? th.accent : '#fff';
+        ctx.fillText(ln, cx, ly);
+      });
+
+      // Captions (hidden in clean thumbnail export)
+      if (!isThumb) {
+        const caps = getChunks(scriptInput.value, dur);
+        const cur = caps.find(c => tSec >= c.start && tSec < c.end) || caps[caps.length - 1];
+        if (cur) {
+          ctx.font = '900 68px Inter, system-ui, sans-serif';
+          ctx.lineWidth = 14;
+          ctx.strokeStyle = '#000';
+          ctx.strokeText(cur.text, cx, 1450);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(cur.text, cx, 1450);
+        }
+        // Bottom progress bar
+        ctx.fillStyle = th.accent;
+        ctx.fillRect(0, H - 8, W * Math.min(1, tSec / dur), 8);
+      } else {
+        ctx.strokeStyle = th.accent;
+        ctx.lineWidth = 12;
+        ctx.strokeRect(18, 18, W - 36, H - 36);
+      }
+    }
+
+    function loop(ts) {
+      if (playing) {
+        if (lastTs !== null) elapsed += (ts - lastTs) / 1000;
+        lastTs = ts;
+        const beat = Math.floor(elapsed / 0.5);
+        if (beat !== lastBeat) { lastBeat = beat; playBeat(beat); }
+        const dur = getDuration();
+        if (elapsed >= dur) {
+          if (recording) {
+            elapsed = dur;
+            drawFrame(elapsed);
+            recorder.stop();
+            playing = false;
+            lastTs = null;
+            playBtn.textContent = '▶ Play Preview';
+            return;
+          }
+          elapsed = 0;
+          lastBeat = -1;
+        }
+        drawFrame(elapsed);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    [titleInput, scriptInput, brandInput, themeSelect, durSelect].forEach(el =>
+      el.addEventListener('input', () => drawFrame(elapsed))
+    );
+
+    playBtn.addEventListener('click', () => {
+      if (recording) return;
+      ensureAudio();
+      playing = !playing;
+      lastTs = null;
+      playBtn.textContent = playing ? '⏸ Pause' : '▶ Play Preview';
+    });
+    restartBtn.addEventListener('click', () => {
+      if (recording) return;
+      elapsed = 0; lastBeat = -1; drawFrame(0);
+    });
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? '🔇 Sound Off' : '🔊 Sound On';
+      if (masterGain) masterGain.gain.value = muted ? 0 : 0.24;
+    });
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    exportVideoBtn.addEventListener('click', () => {
+      if (recording || typeof MediaRecorder === 'undefined') return;
+      ensureAudio();
+      const tracks = [...canvas.captureStream(30).getVideoTracks()];
+      if (mediaDest && !muted) tracks.push(...mediaDest.stream.getAudioTracks());
+      chunks = [];
+      const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+      recorder = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : undefined);
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        triggerDownload(new Blob(chunks, { type: 'video/webm' }), 'animated-short.webm');
+        recording = false;
+        exportVideoBtn.disabled = false;
+        statusEl.textContent = 'Done! Video downloaded as animated-short.webm.';
+      };
+      recording = true;
+      exportVideoBtn.disabled = true;
+      elapsed = 0; lastBeat = -1; lastTs = null; playing = true;
+      statusEl.textContent = `Recording ${getDuration()}s video… keep this tab open until it finishes.`;
+      recorder.start(200);
+    });
+
+    dlThumbBtn.addEventListener('click', () => {
+      drawFrame(1.5, true);
+      canvas.toBlob(b => {
+        triggerDownload(b, 'thumbnail.png');
+        drawFrame(elapsed, false);
+        statusEl.textContent = 'Clean poster thumbnail downloaded!';
+      });
+    });
+
+    dlSeoBtn.addEventListener('click', () => {
+      const title = titleInput.value.trim() || 'Animated Short';
+      const script = scriptInput.value.trim();
+      const words = title.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2);
+      const seo = `# ${title} — SEO & Publishing Pack\n\n## High-CTR Titles\n1. ${title}!\n2. The Shocking Truth About ${title}\n3. Most People Don't Know This: ${title}\n\n## Viral Hook\n- ${script.split('.')[0]}.\n\n## Caption / Description\n${script}\n\n## SEO Tags\n${[...new Set([...words, 'animated shorts', 'explainer video', 'shorts', 'reels'])].join(', ')}\n\n## Hashtags\n${words.slice(0, 4).map(w => '#' + w[0].toUpperCase() + w.slice(1)).join(' ')} #AnimatedShorts #Shorts #Reels\n`;
+      triggerDownload(new Blob([seo], { type: 'text/plain;charset=utf-8' }), 'seo_pack.txt');
+      statusEl.textContent = 'SEO pack downloaded as seo_pack.txt!';
+    });
+
+    drawFrame(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

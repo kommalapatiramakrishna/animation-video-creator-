@@ -1,39 +1,40 @@
 # Animation Video Creator
 
-An open-source Python pipeline that turns any **title + narration script** into a complete, upload-ready vertical **9:16 (`1080×1920`, `30 FPS`)** animated short video—automatically generating:
-
-1. **Animated MP4 video** → `downloaded_videos/`
-2. **Matching poster-style thumbnail (`.jpg`)** → `thumbnails/`
-3. **SEO & publishing pack (titles, viral hooks, captions, pinned comment, tags & hashtags)** → `seo_metadata/`
+An open-source **Animation Video Creator** that lets **anyone** generate vertical **9:16 (`1080×1920`)** short videos, matching poster thumbnails, and ready-to-paste SEO packs—either **directly in the browser (no install)** or **via the Python CLI** with neural voiceover narration and H.264 `.mp4` export.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)
+![Open Source](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
+
+---
+
+## Use It Directly in Your Browser (Open Link)
+
+Once GitHub Pages is enabled in repository **Settings → Pages → Branch: `main` / Folder: `/docs`**, anyone can open and use the tool with zero installation:
+
+**Live Web App:** `https://kommalapatiramakrishna.github.io/animation-video-creator-/`
+
+The web app lets users:
+- Customize **Title/Hook**, **Narration Script**, **Brand Badge**, **Color Theme**, and **Duration**
+- Preview animated 9:16 visuals with built-in Web Audio synth music
+- Download **Video (`.webm`)**, **Clean Thumbnail (`.png`)**, and **SEO Pack (`.txt`)** with one click
 
 ---
 
 ## Tech Stack & Technologies Used
 
-| Technology | Purpose |
-| --- | --- |
-| **Python 3.10+** | Core CLI automation, orchestration, and pipeline logic |
-| **NumPy (`numpy`)** | Procedural audio synthesis (ambient pads, sub-bass drops), RMS voice ducking envelopes, and smooth banding-free gradients |
-| **Pillow (`PIL`)** | Frame-by-frame 2D/3D-inspired animation rendering, glowing lighting effects, outlined captions, and poster thumbnail generation |
-| **Edge TTS (`edge-tts`)** | Natural neural text-to-speech voiceover generation with **word-level timestamps (`WordBoundary`)** for exact caption sync |
-| **FFmpeg (`imageio-ffmpeg`)** | Direct raw `RGB24` frame streaming + stereo WAV muxing into universally compatible **H.264 (`yuv420p`) + AAC (`192 kbps`, `44.1 kHz`)** MP4 files with `+faststart` |
+| Technology | Where Used | Purpose |
+| --- | --- | --- |
+| **Python 3.10+** | CLI Pipeline | Core automation, orchestration, and asset generation |
+| **NumPy (`numpy`)** | CLI Pipeline | Procedural audio synthesis (ambient pads, sub-bass drops), RMS voice ducking, and smooth gradients |
+| **Pillow (`PIL`)** | CLI Pipeline | Frame-by-frame motion graphics, glowing lighting, outlined captions, and JPG poster thumbnails |
+| **Edge TTS (`edge-tts`)** | CLI Pipeline | Natural neural text-to-speech voiceover with **word-level timestamps (`WordBoundary`)** for exact caption sync |
+| **FFmpeg (`imageio-ffmpeg`)** | CLI Pipeline | Encodes piped raw `RGB24` frames + stereo `44.1 kHz` WAV into **H.264 (`yuv420p`) + AAC (`192 kbps`)** MP4 with `+faststart` |
+| **HTML5 Canvas + Web Audio + MediaRecorder** | Web App (`docs/index.html`) | Zero-install browser rendering, audio synthesis, and one-click `.webm` / `.png` / `.txt` downloads |
 
 ---
 
-## Key Features
-
-- **One-Command Automation**: Generates the video, thumbnail, and SEO text pack together.
-- **Word-Synced Captions**: Punchy bold outlined subtitles aligned directly to neural TTS word boundaries.
-- **Procedural Sound Design & Smart Ducking**: Synthesizes an ambient pad and opening bass drop, automatically lowering background audio while the narrator speaks.
-- **Customizable Brand & Themes**: Pass any `--brand` name and pick from built-in color themes (`ocean`, `jungle`, `cosmos`, `sunset`).
-- **Zero Temp Frame Clutter**: Streams raw frames straight into FFmpeg via `stdin` pipe without saving hundreds of temporary PNG files.
-
----
-
-## Quick Start
+## Python CLI Quick Start (Neural Voiceover + MP4)
 
 ```bash
 # 1. Clone the repository
@@ -43,7 +44,7 @@ cd animation-video-creator-
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Generate a complete Short + Thumbnail + SEO Pack
+# 3. Generate Video + Thumbnail + SEO Pack
 python src/generate_short.py \
   --title "How Bees Make Honey" \
   --script "Did you know bees visit two million flowers just to make one pound of honey? Follow for more amazing science shorts!" \
@@ -60,9 +61,16 @@ python src/generate_short.py \
 | `--brand` | No | `ANIMATION STUDIO` | Custom top badge / brand text |
 | `--theme` | No | `ocean` | Color theme: `ocean`, `jungle`, `cosmos`, `sunset` |
 | `--voice` | No | `en-US-ChristopherNeural` | Any `edge-tts` neural voice |
-| `--rate` | No | `+2%` | Speech speed adjustment (e.g. `+0%`, `+6%`, `-4%`) |
+| `--rate` | No | `+2%` | Speech speed (e.g. `+0%`, `+6%`, `-4%`) |
 | `--pitch` | No | `-5Hz` | Speech pitch adjustment |
 | `--slug` | No | Auto from title | Custom output filename slug |
+
+### Automated Output Folders
+
+Every CLI run creates 3 matching files:
+- `downloaded_videos/<slug>.mp4` — vertical `1080×1920`, `30 FPS` H.264 + AAC video
+- `thumbnails/<slug>_thumbnail.jpg` — clean, zero-caption poster thumbnail
+- `seo_metadata/<slug>_seo.txt` — high-CTR titles, hooks, description, pinned comment, SEO tags & hashtags
 
 ---
 
@@ -70,13 +78,15 @@ python src/generate_short.py \
 
 ```text
 ├── src/
-│   └── generate_short.py     # Main CLI generator (Video + Thumbnail + SEO)
-├── downloaded_videos/        # Generated MP4 outputs (gitignored locally)
-├── thumbnails/               # Generated JPG thumbnails (gitignored locally)
-├── seo_metadata/             # Generated SEO packs (gitignored locally)
-├── reference/                # Local style reference videos (gitignored)
+│   └── generate_short.py     # Python CLI generator (MP4 + Thumbnail + SEO)
 ├── docs/
+│   ├── index.html            # Browser-based open web app (GitHub Pages ready)
 │   └── TECHNICAL_README.md   # Deep-dive technical architecture & pipeline guide
+├── downloaded_videos/        # Generated local MP4 outputs (gitignored)
+├── thumbnails/               # Generated local thumbnails (gitignored)
+├── seo_metadata/             # Generated local SEO packs (gitignored)
+├── reference/                # Local style reference videos (gitignored)
+├── CONTRIBUTING.md
 ├── requirements.txt
 ├── .gitignore
 └── LICENSE                   # MIT Open Source License
@@ -84,6 +94,15 @@ python src/generate_short.py \
 
 ---
 
-## License
+## Troubleshooting
 
-MIT License — free for anyone to use, modify, and share. See [LICENSE](LICENSE).
+- **`edge-tts` fails with connection error**: The neural voiceover requires internet access to reach the TTS service.
+- **No sound in browser export**: Click **Play Preview** or **Record** in Chrome/Edge (required by browser autoplay policy) and ensure **Sound On** is selected.
+- **Missing Python packages**: Re-run `pip install -r requirements.txt` inside your active Python environment.
+
+---
+
+## Contributing & License
+
+Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md).
+Released under the [MIT License](LICENSE) — free for anyone to use, modify, and share.
