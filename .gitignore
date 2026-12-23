@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.venv/
+.venv/
+venv/
+.env
+
+# Reference videos (do not publish third-party clips)
+reference/*.mp4
+reference/*.mov
+reference/*.webm
+reference/*.mkv
+
+# Generated personal media & channel outputs (kept local only)
+downloaded_videos/*.mp4
+downloaded_videos/*.mov
+downloaded_videos/*.webm
+thumbnails/*.jpg
+thumbnails/*.jpeg
+thumbnails/*.png
+seo_metadata/*.txt
+seo_metadata/*.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
