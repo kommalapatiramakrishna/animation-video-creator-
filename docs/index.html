@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Animation Video Creator — Open-Source Short Studio</title>
+  <title>Animation Video Creator — Multi-Ratio Open Studio</title>
   <style>
     :root {
       --bg: #070b16;
@@ -26,7 +26,7 @@
       min-height: 100vh;
     }
     .app {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
       padding: 20px 20px 40px;
       display: grid;
@@ -70,12 +70,12 @@
       align-items: center;
       background: #03060f;
       border-radius: 14px;
-      padding: 12px;
+      padding: 14px;
+      min-height: 480px;
       border: 1px solid rgba(255,255,255,0.06);
-      position: relative;
     }
     canvas {
-      max-height: 600px;
+      max-height: 580px;
       max-width: 100%;
       width: auto;
       height: auto;
@@ -110,6 +110,7 @@
       border-color: transparent;
     }
     .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     label { font-size: 0.74rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
     input[type="text"], textarea, select {
       width: 100%;
@@ -121,10 +122,11 @@
       font-size: 0.9rem;
       font-family: inherit;
     }
-    textarea { min-height: 112px; resize: vertical; line-height: 1.45; }
+    textarea { min-height: 104px; resize: vertical; line-height: 1.45; }
     .status { font-size: 0.82rem; color: var(--muted); margin-top: 10px; min-height: 18px; }
-    .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    @media (max-width: 900px) {
+    .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .ratio-pill { font-size: 0.78rem; color: var(--accent2); font-weight: 600; margin-top: 6px; }
+    @media (max-width: 920px) {
       .app { grid-template-columns: 1fr; }
       canvas { max-height: 460px; }
     }
@@ -135,7 +137,7 @@
     <header>
       <div>
         <h1>Animation Video Creator</h1>
-        <p>Free, open-source 9:16 short video studio — preview live &amp; export video, thumbnail, and SEO pack right in your browser.</p>
+        <p>Free, open-source multi-ratio video studio — export matching video, thumbnail, and SEO pack in any aspect ratio.</p>
       </div>
       <a class="gh-link" href="https://github.com/kommalapatiramakrishna/animation-video-creator-" target="_blank" rel="noopener">View on GitHub ↗</a>
     </header>
@@ -144,16 +146,27 @@
       <div class="stage-wrap">
         <canvas id="stage" width="1080" height="1920"></canvas>
       </div>
+      <div class="ratio-pill" id="ratioInfo">Current output: 9:16 (1080 × 1920) — video &amp; thumbnail match automatically</div>
       <div class="controls">
         <button id="playBtn" class="btn-primary">▶ Play Preview</button>
         <button id="restartBtn">↺ Restart</button>
         <button id="muteBtn">🔊 Sound On</button>
-        <button id="exportVideoBtn" class="btn-gold">⬇ Record &amp; Download Video (.webm)</button>
+        <button id="exportVideoBtn" class="btn-gold">⬇ Download Video (.webm)</button>
       </div>
-      <div class="status" id="status">Customize your title, script, brand, and theme on the right—then preview or download all 3 assets.</div>
+      <div class="status" id="status">Pick any aspect ratio, edit your title &amp; script, then download all 3 matching assets.</div>
     </section>
 
     <aside class="card">
+      <div class="field">
+        <label>Aspect Ratio (Video &amp; Thumbnail)</label>
+        <select id="ratioSelect">
+          <option value="9:16" selected>9:16 Vertical (1080×1920 — Shorts / Reels / TikTok)</option>
+          <option value="16:9">16:9 Landscape (1920×1080 — YouTube / Web)</option>
+          <option value="1:1">1:1 Square (1080×1080 — Social Feed)</option>
+          <option value="4:5">4:5 Portrait (1080×1350 — Instagram Post)</option>
+          <option value="4:3">4:3 Classic (1440×1080 — Slides / Presentations)</option>
+        </select>
+      </div>
       <div class="field">
         <label>Title / Hook</label>
         <input id="titleInput" type="text" value="HOW BEES MAKE HONEY" />
@@ -166,35 +179,44 @@
         <label>Top Brand Badge</label>
         <input id="brandInput" type="text" value="ANIMATION STUDIO" />
       </div>
-      <div class="field">
-        <label>Visual Theme</label>
-        <select id="themeSelect">
-          <option value="ocean">Ocean (Deep Blue &amp; Cyan)</option>
-          <option value="jungle">Jungle (Emerald &amp; Gold)</option>
-          <option value="cosmos">Cosmos (Violet &amp; Starlight)</option>
-          <option value="sunset">Sunset (Crimson &amp; Amber)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Duration (Seconds)</label>
-        <select id="durSelect">
-          <option value="12">12 seconds</option>
-          <option value="15" selected>15 seconds</option>
-          <option value="20">20 seconds</option>
-          <option value="30">30 seconds</option>
-        </select>
+      <div class="row2">
+        <div class="field">
+          <label>Theme</label>
+          <select id="themeSelect">
+            <option value="ocean">Ocean</option>
+            <option value="jungle">Jungle</option>
+            <option value="cosmos">Cosmos</option>
+            <option value="sunset">Sunset</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Duration</label>
+          <select id="durSelect">
+            <option value="12">12 sec</option>
+            <option value="15" selected>15 sec</option>
+            <option value="20">20 sec</option>
+            <option value="30">30 sec</option>
+          </select>
+        </div>
       </div>
       <div class="dl-grid">
         <button id="dlThumbBtn">🖼 Thumbnail (.png)</button>
         <button id="dlSeoBtn">📄 SEO Pack (.txt)</button>
       </div>
       <p style="font-size:0.78rem;color:var(--muted);margin:14px 0 0;line-height:1.5;">
-        Want neural voiceover narration &amp; H.264 <code>.mp4</code> export? Run <code>src/generate_short.py</code> locally from GitHub!
+        For neural TTS narration &amp; H.264 <code>.mp4</code> export in any ratio, run <code>src/generate_short.py --ratio 16:9</code> locally from GitHub.
       </p>
     </aside>
   </div>
 
   <script>
+    const RATIOS = {
+      '9:16': [1080, 1920],
+      '16:9': [1920, 1080],
+      '1:1':  [1080, 1080],
+      '4:5':  [1080, 1350],
+      '4:3':  [1440, 1080],
+    };
     const THEMES = {
       ocean:  { top: '#0a3862', bot: '#030e1c', ray: '#52d0ff', accent: '#ffd447', sec: '#48e0ff' },
       jungle: { top: '#0e3e2e', bot: '#04120e', ray: '#80e8a8', accent: '#ffd447', sec: '#5ce8ae' },
@@ -204,6 +226,8 @@
 
     const canvas = document.getElementById('stage');
     const ctx = canvas.getContext('2d');
+    const ratioSelect = document.getElementById('ratioSelect');
+    const ratioInfo = document.getElementById('ratioInfo');
     const titleInput = document.getElementById('titleInput');
     const scriptInput = document.getElementById('scriptInput');
     const brandInput = document.getElementById('brandInput');
@@ -217,15 +241,19 @@
     const dlSeoBtn = document.getElementById('dlSeoBtn');
     const statusEl = document.getElementById('status');
 
-    let playing = false;
-    let recording = false;
-    let muted = false;
-    let elapsed = 0;
-    let lastTs = null;
-    let recorder = null;
-    let chunks = [];
-
+    let playing = false, recording = false, muted = false;
+    let elapsed = 0, lastTs = null, recorder = null, chunks = [];
     let audioCtx = null, masterGain = null, mediaDest = null, lastBeat = -1;
+
+    function applyRatio() {
+      const r = ratioSelect.value;
+      const [w, h] = RATIOS[r] || RATIOS['9:16'];
+      canvas.width = w;
+      canvas.height = h;
+      ratioInfo.textContent = `Current output: ${r} (${w} × ${h}) — video & thumbnail match automatically`;
+      drawFrame(elapsed);
+    }
+
     function ensureAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -262,6 +290,10 @@
 
     function getDuration() { return Number(durSelect.value) || 15; }
     function getTheme() { return THEMES[themeSelect.value] || THEMES.ocean; }
+    function getSlug() {
+      const base = (titleInput.value || 'animated_video').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'animated_video';
+      return `${base}_${ratioSelect.value.replace(':', 'x')}`;
+    }
     function getChunks(script, dur) {
       const words = (script || '').trim().split(/\s+/).filter(Boolean);
       const out = [];
@@ -270,13 +302,11 @@
       const seg = dur / out.length;
       return out.map((text, idx) => ({ text, start: idx * seg, end: (idx + 1) * seg }));
     }
-    function roundRect(x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-    }
 
     function drawFrame(tSec, isThumb = false) {
       const W = canvas.width, H = canvas.height;
+      const S = Math.min(W, H) / 1080;
+      const isLand = W > H;
       const dur = getDuration();
       const th = getTheme();
       const title = (titleInput.value || 'ANIMATION VIDEO').toUpperCase();
@@ -291,16 +321,16 @@
       // Soft light rays
       ctx.save();
       for (let i = 0; i < 4; i++) {
-        const sx = 240 + i * 200 + Math.sin(tSec * 0.6 + i) * 40;
-        const rg = ctx.createLinearGradient(sx, 0, sx, H * 0.68);
+        const sx = (0.2 + i * 0.2) * W + Math.sin(tSec * 0.6 + i) * 38 * S;
+        const rg = ctx.createLinearGradient(sx, 0, sx, H * 0.7);
         rg.addColorStop(0, th.ray + '40');
         rg.addColorStop(1, th.ray + '00');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.moveTo(sx - 55, 0);
-        ctx.lineTo(sx + 55, 0);
-        ctx.lineTo(sx + 190, H * 0.68);
-        ctx.lineTo(sx - 120, H * 0.68);
+        ctx.moveTo(sx - 55 * S, 0);
+        ctx.lineTo(sx + 55 * S, 0);
+        ctx.lineTo(sx + 190 * S, H * 0.7);
+        ctx.lineTo(sx - 120 * S, H * 0.7);
         ctx.closePath();
         ctx.fill();
       }
@@ -308,92 +338,111 @@
 
       // Floating particles
       for (const p of PARTICLES) {
-        const px = (p.x * W + Math.sin(tSec * 0.7 + p.p) * 32 + W) % W;
+        const px = (p.x * W + Math.sin(tSec * 0.7 + p.p) * 30 * S + W) % W;
         const py = ((p.y * H - tSec * H * p.s) % H + H) % H;
         ctx.fillStyle = `rgba(255,244,200,${0.25 + 0.25 * Math.sin(tSec * 2.2 + p.p)})`;
         ctx.beginPath();
-        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.arc(px, py, p.r * S, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Orbital animated centerpiece
-      const cx = W / 2, cy = 910 + Math.sin(tSec * 1.5) * 24;
+      // Responsive orbital centerpiece
+      const cx = isThumb && isLand ? W * 0.73 : W * 0.5;
+      const cy = isThumb && isLand ? H * 0.50 : H * (isLand ? 0.45 : 0.48) + Math.sin(tSec * 1.5) * 20 * S;
+      const ringBase = Math.min(W, H) * 0.145;
+      const ringStep = Math.min(W, H) * 0.062;
       for (let i = 0; i < 3; i++) {
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate((tSec * (i % 2 === 0 ? 0.8 : -0.55)) + i * 1.2);
+        ctx.rotate(tSec * (i % 2 === 0 ? 0.8 : -0.55) + i * 1.2);
         ctx.strokeStyle = i % 2 === 0 ? th.sec : th.accent;
-        ctx.lineWidth = 8;
+        ctx.lineWidth = Math.max(4, 8 * S);
         ctx.beginPath();
-        ctx.arc(0, 0, 165 + i * 68 + Math.sin(tSec * 2 + i) * 12, 0.2, Math.PI * 1.35);
+        ctx.arc(0, 0, ringBase + i * ringStep + Math.sin(tSec * 2 + i) * 12 * S, 0.2, Math.PI * 1.35);
         ctx.stroke();
         ctx.restore();
       }
-      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+      const glowR = Math.min(W, H) * 0.24;
+      const glow = ctx.createRadialGradient(cx, cy, 8 * S, cx, cy, glowR);
       glow.addColorStop(0, th.accent + 'aa');
       glow.addColorStop(0.55, th.sec + '33');
       glow.addColorStop(1, th.sec + '00');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      const cr = 92 + Math.sin(tSec * 3.5) * 10;
+      const cr = Math.min(W, H) * 0.082 + Math.sin(tSec * 3.5) * 10 * S;
       ctx.fillStyle = th.accent;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = Math.max(3, 6 * S);
       ctx.beginPath();
       ctx.arc(cx, cy, cr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Top brand badge
-      ctx.font = '800 30px Inter, system-ui, sans-serif';
-      const bw = ctx.measureText(brand).width + 64;
-      roundRect(cx - bw / 2, 118, bw, 58, 29);
+      ctx.font = `800 ${Math.round(28 * S)}px Inter, system-ui, sans-serif`;
+      const bw = ctx.measureText(brand).width + 58 * S;
+      const bh = 54 * S;
+      const bx = isThumb && isLand ? W * 0.06 : W * 0.5 - bw / 2;
+      const by = H * 0.07;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, bh / 2);
       ctx.fillStyle = 'rgba(4, 14, 28, 0.82)';
       ctx.fill();
       ctx.strokeStyle = th.accent;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = Math.max(2, 3 * S);
       ctx.stroke();
       ctx.fillStyle = th.accent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(brand, cx, 148);
+      ctx.fillText(brand, bx + bw / 2, by + bh / 2);
 
       // Headline
       const words = title.split(/\s+/).filter(Boolean);
       const mid = Math.max(1, Math.ceil(words.length / 2));
       const lines = words.length > 2 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [title];
-      ctx.font = '900 96px Impact, Inter, system-ui, sans-serif';
-      ctx.lineWidth = 14;
+      const hSize = Math.round((isLand ? 84 : 94) * S);
+      ctx.font = `900 ${hSize}px Impact, Inter, system-ui, sans-serif`;
+      ctx.lineWidth = Math.max(6, 13 * S);
       ctx.strokeStyle = '#000';
-      lines.forEach((ln, idx) => {
-        const ly = 300 + idx * 108;
-        ctx.strokeText(ln, cx, ly);
-        ctx.fillStyle = idx === 1 ? th.accent : '#fff';
-        ctx.fillText(ln, cx, ly);
-      });
+      if (isThumb && isLand) {
+        ctx.textAlign = 'left';
+        lines.forEach((ln, idx) => {
+          const ly = H * 0.44 + idx * (hSize * 1.12);
+          ctx.strokeText(ln, W * 0.06, ly);
+          ctx.fillStyle = idx === 1 ? th.accent : '#fff';
+          ctx.fillText(ln, W * 0.06, ly);
+        });
+      } else {
+        ctx.textAlign = 'center';
+        lines.forEach((ln, idx) => {
+          const ly = H * (isLand ? 0.21 : 0.19) + idx * (hSize * 1.12);
+          ctx.strokeText(ln, W * 0.5, ly);
+          ctx.fillStyle = idx === 1 ? th.accent : '#fff';
+          ctx.fillText(ln, W * 0.5, ly);
+        });
+      }
 
-      // Captions (hidden in clean thumbnail export)
       if (!isThumb) {
         const caps = getChunks(scriptInput.value, dur);
         const cur = caps.find(c => tSec >= c.start && tSec < c.end) || caps[caps.length - 1];
         if (cur) {
-          ctx.font = '900 68px Inter, system-ui, sans-serif';
-          ctx.lineWidth = 14;
+          ctx.textAlign = 'center';
+          ctx.font = `900 ${Math.round(62 * S)}px Inter, system-ui, sans-serif`;
+          ctx.lineWidth = Math.max(6, 13 * S);
           ctx.strokeStyle = '#000';
-          ctx.strokeText(cur.text, cx, 1450);
+          ctx.strokeText(cur.text, W * 0.5, H * (isLand ? 0.83 : 0.77));
           ctx.fillStyle = '#fff';
-          ctx.fillText(cur.text, cx, 1450);
+          ctx.fillText(cur.text, W * 0.5, H * (isLand ? 0.83 : 0.77));
         }
-        // Bottom progress bar
         ctx.fillStyle = th.accent;
-        ctx.fillRect(0, H - 8, W * Math.min(1, tSec / dur), 8);
+        ctx.fillRect(0, H - Math.max(5, 8 * S), W * Math.min(1, tSec / dur), Math.max(5, 8 * S));
       } else {
         ctx.strokeStyle = th.accent;
-        ctx.lineWidth = 12;
-        ctx.strokeRect(18, 18, W - 36, H - 36);
+        ctx.lineWidth = Math.max(6, 12 * S);
+        ctx.strokeRect(12 * S, 12 * S, W - 24 * S, H - 24 * S);
       }
     }
 
@@ -414,23 +463,21 @@
             playBtn.textContent = '▶ Play Preview';
             return;
           }
-          elapsed = 0;
-          lastBeat = -1;
+          elapsed = 0; lastBeat = -1;
         }
         drawFrame(elapsed);
       }
       requestAnimationFrame(loop);
     }
 
+    ratioSelect.addEventListener('change', () => !recording && applyRatio());
     [titleInput, scriptInput, brandInput, themeSelect, durSelect].forEach(el =>
       el.addEventListener('input', () => drawFrame(elapsed))
     );
 
     playBtn.addEventListener('click', () => {
       if (recording) return;
-      ensureAudio();
-      playing = !playing;
-      lastTs = null;
+      ensureAudio(); playing = !playing; lastTs = null;
       playBtn.textContent = playing ? '⏸ Pause' : '▶ Play Preview';
     });
     restartBtn.addEventListener('click', () => {
@@ -457,41 +504,42 @@
       const tracks = [...canvas.captureStream(30).getVideoTracks()];
       if (mediaDest && !muted) tracks.push(...mediaDest.stream.getAudioTracks());
       chunks = [];
+      const slug = getSlug();
       const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
       recorder = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : undefined);
       recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       recorder.onstop = () => {
-        triggerDownload(new Blob(chunks, { type: 'video/webm' }), 'animated-short.webm');
-        recording = false;
-        exportVideoBtn.disabled = false;
-        statusEl.textContent = 'Done! Video downloaded as animated-short.webm.';
+        triggerDownload(new Blob(chunks, { type: 'video/webm' }), `${slug}.webm`);
+        recording = false; exportVideoBtn.disabled = false; ratioSelect.disabled = false;
+        statusEl.textContent = `Done! Downloaded ${slug}.webm (${canvas.width}×${canvas.height}).`;
       };
-      recording = true;
-      exportVideoBtn.disabled = true;
+      recording = true; exportVideoBtn.disabled = true; ratioSelect.disabled = true;
       elapsed = 0; lastBeat = -1; lastTs = null; playing = true;
-      statusEl.textContent = `Recording ${getDuration()}s video… keep this tab open until it finishes.`;
+      statusEl.textContent = `Recording ${getDuration()}s (${ratioSelect.value})… keep this tab open.`;
       recorder.start(200);
     });
 
     dlThumbBtn.addEventListener('click', () => {
+      const slug = getSlug();
       drawFrame(1.5, true);
       canvas.toBlob(b => {
-        triggerDownload(b, 'thumbnail.png');
+        triggerDownload(b, `${slug}_thumbnail.png`);
         drawFrame(elapsed, false);
-        statusEl.textContent = 'Clean poster thumbnail downloaded!';
+        statusEl.textContent = `Downloaded ${slug}_thumbnail.png (${canvas.width}×${canvas.height})!`;
       });
     });
 
     dlSeoBtn.addEventListener('click', () => {
-      const title = titleInput.value.trim() || 'Animated Short';
+      const slug = getSlug();
+      const title = titleInput.value.trim() || 'Animated Video';
       const script = scriptInput.value.trim();
       const words = title.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2);
-      const seo = `# ${title} — SEO & Publishing Pack\n\n## High-CTR Titles\n1. ${title}!\n2. The Shocking Truth About ${title}\n3. Most People Don't Know This: ${title}\n\n## Viral Hook\n- ${script.split('.')[0]}.\n\n## Caption / Description\n${script}\n\n## SEO Tags\n${[...new Set([...words, 'animated shorts', 'explainer video', 'shorts', 'reels'])].join(', ')}\n\n## Hashtags\n${words.slice(0, 4).map(w => '#' + w[0].toUpperCase() + w.slice(1)).join(' ')} #AnimatedShorts #Shorts #Reels\n`;
-      triggerDownload(new Blob([seo], { type: 'text/plain;charset=utf-8' }), 'seo_pack.txt');
-      statusEl.textContent = 'SEO pack downloaded as seo_pack.txt!';
+      const seo = `# ${title} — SEO & Publishing Pack\nAspect Ratio: ${ratioSelect.value} (${canvas.width}x${canvas.height})\nVideo: ${slug}.webm\nThumbnail: ${slug}_thumbnail.png\n\n## High-CTR Titles\n1. ${title}!\n2. The Shocking Truth About ${title}\n3. Most People Don't Know This: ${title}\n\n## Viral Hook\n- ${script.split('.')[0]}.\n\n## Caption / Description\n${script}\n\n## SEO Tags\n${[...new Set([...words, 'animated video', 'explainer video', 'shorts', 'reels'])].join(', ')}\n\n## Hashtags\n${words.slice(0, 4).map(w => '#' + w[0].toUpperCase() + w.slice(1)).join(' ')} #AnimatedVideo #Shorts #Reels\n`;
+      triggerDownload(new Blob([seo], { type: 'text/plain;charset=utf-8' }), `${slug}_seo.txt`);
+      statusEl.textContent = `Downloaded ${slug}_seo.txt!`;
     });
 
-    drawFrame(0);
+    applyRatio();
     requestAnimationFrame(loop);
   </script>
 </body>

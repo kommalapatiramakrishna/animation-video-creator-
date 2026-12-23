@@ -1,6 +1,6 @@
 # Animation Video Creator
 
-An open-source **Animation Video Creator** that lets **anyone** generate vertical **9:16 (`1080×1920`)** short videos, matching poster thumbnails, and ready-to-paste SEO packs—either **directly in the browser (no install)** or **via the Python CLI** with neural voiceover narration and H.264 `.mp4` export.
+An open-source **Animation Video Creator** that lets **anyone** generate animated videos in **any aspect ratio (`9:16`, `16:9`, `1:1`, `4:5`, `4:3`)** along with **exact matching-size poster thumbnails** and ready-to-paste SEO packs—either **directly in the browser (no install)** or **via the Python CLI** with neural voiceover narration and H.264 `.mp4` export.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)
@@ -44,20 +44,32 @@ cd animation-video-creator-
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Generate Video + Thumbnail + SEO Pack
+# 3. Generate Video + Matching Thumbnail + SEO Pack (supports 9:16, 16:9, 1:1, 4:5, 4:3)
 python src/generate_short.py \
   --title "How Bees Make Honey" \
   --script "Did you know bees visit two million flowers just to make one pound of honey? Follow for more amazing science shorts!" \
+  --ratio 16:9 \
   --theme ocean \
   --brand "ANIMATION STUDIO"
 ```
+
+### Supported Aspect Ratios (Video & Thumbnail Always Match)
+
+| Ratio | Resolution | Best For |
+| --- | --- | --- |
+| `9:16` | `1080×1920` | YouTube Shorts, Instagram Reels, TikTok |
+| `16:9` | `1920×1080` | YouTube Videos, Presentations, Web |
+| `1:1` | `1080×1080` | Square Social Posts |
+| `4:5` | `1080×1350` | Instagram Portrait Feed |
+| `4:3` | `1440×1080` | Classic Landscape & Slides |
 
 ### CLI Options
 
 | Flag | Required | Default | Description |
 | --- | --- | --- | --- |
-| `--title` | Yes | — | Short headline displayed in the hook & thumbnail |
+| `--title` | Yes | — | Video headline displayed in the hook & thumbnail |
 | `--script` | Yes | — | Narration script converted to speech & synced captions |
+| `--ratio` | No | `9:16` | Aspect ratio: `9:16`, `16:9`, `1:1`, `4:5`, `4:3` |
 | `--brand` | No | `ANIMATION STUDIO` | Custom top badge / brand text |
 | `--theme` | No | `ocean` | Color theme: `ocean`, `jungle`, `cosmos`, `sunset` |
 | `--voice` | No | `en-US-ChristopherNeural` | Any `edge-tts` neural voice |

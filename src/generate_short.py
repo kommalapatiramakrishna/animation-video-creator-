@@ -1,21 +1,23 @@
-"""Animation Video Creator — Automated 9:16 Short Video Generator (Open Source).
+"""Animation Video Creator — Multi-Ratio Automated Short/Video Generator (Open Source).
+
+Supports all common aspect ratios (video AND matching thumbnail use the exact same size):
+  - 9:16  (1080x1920) — YouTube Shorts / Instagram Reels / TikTok
+  - 16:9  (1920x1080) — YouTube / Landscape / Presentations
+  - 1:1   (1080x1080) — Square Social Posts
+  - 4:5   (1080x1350) — Instagram Portrait Feed
+  - 4:3   (1440x1080) — Classic Landscape / Slides
 
 Generates all 3 publishing assets from one command:
-  1. downloaded_videos/<slug>.mp4         (1080x1920, 30 fps, H.264 + AAC stereo)
-  2. thumbnails/<slug>_thumbnail.jpg      (1080x1920 poster-grade JPG thumbnail)
-  3. seo_metadata/<slug>_seo.txt          (titles, hooks, caption, tags, hashtags)
-
-Example:
-  python src/generate_short.py --title "How Bees Make Honey" --script "Did you know bees visit two million flowers to make one pound of honey? Follow for more science shorts!" --theme ocean --brand "MY CHANNEL"
+  1. downloaded_videos/<slug>.mp4
+  2. thumbnails/<slug>_thumbnail.jpg
+  3. seo_metadata/<slug>_seo.txt
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import math
-import os
 import re
 import subprocess
 import tempfile
@@ -27,7 +29,6 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W, H = 1080, 1920
 FPS = 30
 SR = 44100
 
@@ -35,6 +36,14 @@ ROOT = Path(__file__).resolve().parent.parent
 VID_DIR = ROOT / "downloaded_videos"
 THUMB_DIR = ROOT / "thumbnails"
 SEO_DIR = ROOT / "seo_metadata"
+
+RATIOS: dict[str, tuple[int, int]] = {
+    "9:16": (1080, 1920),
+    "16:9": (1920, 1080),
+    "1:1":  (1080, 1080),
+    "4:5":  (1080, 1350),
+    "4:3":  (1440, 1080),
+}
 
 THEMES = {
     "ocean": {
@@ -89,7 +98,7 @@ def load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
         for name in candidates:
             p = d / name
             if p.exists():
-                return ImageFont.truetype(str(p), size)
+                return ImageFont.truetype(str(p), max(10, int(round(size))))
     return ImageFont.load_default()
 
 
@@ -111,6 +120,14 @@ def ease_out_back(t: float) -> float:
 
 def rgba(c: tuple[int, int, int], a: float) -> tuple[int, int, int, int]:
     return (c[0], c[1], c[2], int(round(clamp(a) * 255)))
+
+
+def split_title(title: str, max_words_single: int = 3) -> list[str]:
+    words = title.upper().split()
+    if len(words) <= max_words_single:
+        return [" ".join(words)] if words else ["VIDEO"]
+    mid = (len(words) + 1) // 2
+    return [" ".join(words[:mid]), " ".join(words[mid:])]
 
 
 async def synthesize_voice(script: str, voice: str, rate: str, pitch: str, tmp_dir: Path, ffmpeg: str):
@@ -186,7 +203,6 @@ def build_audio_mix(vo_pcm: np.ndarray, lead: float, total_dur: float, out_wav: 
     t = np.arange(n, dtype=np.float32) / SR
     rng = np.random.default_rng(42)
 
-    # Ambient pad + subtle sub-pulse
     pad_l = np.zeros(n, dtype=np.float32)
     pad_r = np.zeros(n, dtype=np.float32)
     for fi, f in enumerate([65.41, 130.81, 196.0, 233.08, 293.66]):
@@ -198,14 +214,12 @@ def build_audio_mix(vo_pcm: np.ndarray, lead: float, total_dur: float, out_wav: 
     bed_l = pad_l * 0.24 + amb
     bed_r = pad_r * 0.24 + np.roll(amb, 180)
 
-    # Opening hook sub-drop
     dn = min(n, int(1.6 * SR))
     td = np.arange(dn, dtype=np.float32) / SR
     drop = np.tanh(np.sin(2 * np.pi * np.cumsum(36 + 88 * np.exp(-td * 4.0)) / SR) * 1.4) * np.exp(-td * 1.7) * 0.65
     bed_l[:dn] += drop
     bed_r[:dn] += drop
 
-    # Align VO
     vo_full = np.zeros((n, 2), dtype=np.float32)
     i0 = int(lead * SR)
     i1 = min(n, i0 + len(vo_pcm))
@@ -237,12 +251,26 @@ def build_audio_mix(vo_pcm: np.ndarray, lead: float, total_dur: float, out_wav: 
         wf.writeframes((np.clip(mix, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes())
 
 
-def render_video(title: str, brand: str, chunks: list[dict], total_dur: float, wav_path: Path, out_mp4: Path, theme: dict, ffmpeg: str):
-    font_sub = load_font(66, bold=True)
-    font_hook = load_font(82, bold=True)
-    font_brand = load_font(30, bold=True)
+def render_video(
+    title: str,
+    brand: str,
+    chunks: list[dict],
+    total_dur: float,
+    wav_path: Path,
+    out_mp4: Path,
+    theme: dict,
+    size: tuple[int, int],
+    ffmpeg: str,
+):
+    w, h = size
+    s = min(w, h) / 1080.0
+    is_landscape = w > h
 
-    bw, bh = W // 4, H // 4
+    font_sub = load_font(62 * s, bold=True)
+    font_hook = load_font(78 * s, bold=True)
+    font_brand = load_font(28 * s, bold=True)
+
+    bw, bh = max(64, w // 4), max(64, h // 4)
     by, bx = np.mgrid[0:bh, 0:bw].astype(np.float32)
     bny = by / bh
     bnx = (bx / bw - 0.5) * 2.0
@@ -254,14 +282,14 @@ def render_video(title: str, brand: str, chunks: list[dict], total_dur: float, w
 
     rng = np.random.default_rng(12)
     particles = [
-        (float(rng.uniform(0, W)), float(rng.uniform(0, H)), float(rng.uniform(2, 6)), float(rng.uniform(20, 75)), float(rng.uniform(0, math.tau)))
+        (float(rng.uniform(0, w)), float(rng.uniform(0, h)), float(rng.uniform(2 * s, 6 * s)), float(rng.uniform(20, 72)), float(rng.uniform(0, math.tau)))
         for _ in range(56)
     ]
 
     cmd = [
         ffmpeg, "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24",
-        "-s", f"{W}x{H}", "-r", str(FPS),
+        "-s", f"{w}x{h}", "-r", str(FPS),
         "-i", "pipe:0",
         "-i", str(wav_path),
         "-c:v", "libx264", "-preset", "fast", "-crf", "18",
@@ -282,58 +310,61 @@ def render_video(title: str, brand: str, chunks: list[dict], total_dur: float, w
         ray_fade = np.clip(1.0 - bny * 1.15, 0.0, 1.0) ** 1.4
         rays = (np.sin(bnx * 4.0 + gt * 0.65 + bny * 1.5) * 0.5 + 0.5) * ray_fade * 0.30
         arr += ray_col[None, None, :] * rays[:, :, None]
-        frame = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB").resize((W, H), Image.Resampling.BILINEAR).convert("RGBA")
+        frame = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB").resize((w, h), Image.Resampling.BILINEAR).convert("RGBA")
 
-        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
 
-        # Animated orbital centerpiece (continuous 3D-inspired geometric motion)
-        cx, cy = W / 2, 860 + math.sin(gt * 1.4) * 24
+        # Responsive orbital centerpiece
+        cx = w * 0.5
+        cy = h * (0.45 if not is_landscape else 0.44) + math.sin(gt * 1.4) * (20 * s)
+        ring_base = min(w, h) * 0.145
+        ring_step = min(w, h) * 0.062
         for ri in range(3):
-            rr = 160 + ri * 68 + math.sin(gt * 2.2 + ri) * 14
+            rr = ring_base + ri * ring_step + math.sin(gt * 2.2 + ri) * (12 * s)
             sa = gt * (45 if ri % 2 == 0 else -32) + ri * 90
-            d.arc([cx - rr, cy - rr, cx + rr, cy + rr], start=sa, end=sa + 205, fill=rgba(secondary if ri % 2 == 0 else accent, 0.72), width=6)
-        core_r = 92 + math.sin(gt * 3.8) * 12
+            d.arc([cx - rr, cy - rr, cx + rr, cy + rr], start=sa, end=sa + 205, fill=rgba(secondary if ri % 2 == 0 else accent, 0.72), width=max(3, int(6 * s)))
+        core_r = min(w, h) * 0.082 + math.sin(gt * 3.8) * (10 * s)
         d.ellipse([cx - core_r * 1.25, cy - core_r * 1.25, cx + core_r * 1.25, cy + core_r * 1.25], fill=rgba(secondary, 0.18))
-        d.ellipse([cx - core_r, cy - core_r, cx + core_r, cy + core_r], fill=rgba(accent, 0.85), outline=(255, 255, 255, 220), width=5)
+        d.ellipse([cx - core_r, cy - core_r, cx + core_r, cy + core_r], fill=rgba(accent, 0.85), outline=(255, 255, 255, 220), width=max(3, int(5 * s)))
 
-        # Floating depth particles
         for x0, y0, r, spd, ph in particles:
-            px = (x0 + math.sin(gt * 0.8 + ph) * 28.0) % W
-            py = (y0 - gt * spd) % H
+            px = (x0 + math.sin(gt * 0.8 + ph) * 28.0) % w
+            py = (y0 - gt * spd) % h
             al = int(60 + 75 * (0.5 + 0.5 * math.sin(gt * 2.4 + ph)))
             d.ellipse([px - r, py - r, px + r, py + r], fill=(255, 240, 200, al))
 
-        # Top brand pill
+        # Top brand badge
         brand_txt = brand.upper()
-        bw_p = d.textlength(brand_txt, font=font_brand) + 54
-        d.rounded_rectangle([W / 2 - bw_p / 2, 118, W / 2 + bw_p / 2, 174], radius=28, fill=(4, 14, 28, 195), outline=rgba(accent, 0.88), width=3)
-        d.text((W / 2, 146), brand_txt, font=font_brand, fill=accent, anchor="mm")
+        bw_p = d.textlength(brand_txt, font=font_brand) + 52 * s
+        by_top = h * 0.06
+        bh_p = 54 * s
+        d.rounded_rectangle([cx - bw_p / 2, by_top, cx + bw_p / 2, by_top + bh_p], radius=bh_p / 2, fill=(4, 14, 28, 195), outline=rgba(accent, 0.88), width=max(2, int(3 * s)))
+        d.text((cx, by_top + bh_p / 2), brand_txt, font=font_brand, fill=accent, anchor="mm")
 
         # Title hook (first 3.2s)
         if gt < 3.2:
             ha = smoothstep(gt / 0.3) * smoothstep((3.2 - gt) / 0.4)
-            words_t = title.upper().split()
-            lines_t = [" ".join(words_t[: len(words_t) // 2 + 1]), " ".join(words_t[len(words_t) // 2 + 1 :])] if len(words_t) > 3 else [title.upper()]
-            ty = 310
-            for li, lt_line in enumerate([x for x in lines_t if x]):
-                d.text((W / 2 + 4, ty + li * 88 + 6), lt_line, font=font_hook, fill=(0, 0, 0, int(190 * ha)), anchor="mm")
-                d.text((W / 2, ty + li * 88), lt_line, font=font_hook, fill=rgba(accent if li == 1 else (255, 255, 255), ha), anchor="mm", stroke_width=7, stroke_fill=(0, 0, 0, int(235 * ha)))
+            lines_t = split_title(title, max_words_single=4 if is_landscape else 2)
+            ty = h * (0.20 if not is_landscape else 0.22)
+            for li, lt_line in enumerate(lines_t):
+                d.text((cx + 4 * s, ty + li * 86 * s + 6 * s), lt_line, font=font_hook, fill=(0, 0, 0, int(190 * ha)), anchor="mm")
+                d.text((cx, ty + li * 86 * s), lt_line, font=font_hook, fill=rgba(accent if li == 1 else (255, 255, 255), ha), anchor="mm", stroke_width=max(3, int(7 * s)), stroke_fill=(0, 0, 0, int(235 * ha)))
 
         # Word-synced captions
+        cap_y = h * (0.76 if h > w else 0.82)
         for ch in chunks:
             if ch["start"] <= gt <= ch["end"]:
                 lt_c = gt - ch["start"]
-                pop = ease_out_back(clamp(lt_c / 0.14))
-                txt = " ".join(w.upper() for w in ch["words"])
-                d.text((W / 2 + 4, 1420 + 6), txt, font=font_sub, fill=(0, 0, 0, 195), anchor="mm")
-                d.text((W / 2, 1420), txt, font=font_sub, fill=accent if len(ch["words"]) <= 2 else (255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0, 240))
-                _ = pop
+                _ = ease_out_back(clamp(lt_c / 0.14))
+                txt = " ".join(x.upper() for x in ch["words"])
+                d.text((cx + 4 * s, cap_y + 6 * s), txt, font=font_sub, fill=(0, 0, 0, 195), anchor="mm")
+                d.text((cx, cap_y), txt, font=font_sub, fill=accent if len(ch["words"]) <= 2 else (255, 255, 255), anchor="mm", stroke_width=max(3, int(8 * s)), stroke_fill=(0, 0, 0, 240))
                 break
 
         frame.alpha_composite(ov)
         rgb = frame.convert("RGB")
-        ImageDraw.Draw(rgb).rectangle([0, H - 6, int(round((gt / total_dur) * W)), H], fill=accent)
+        ImageDraw.Draw(rgb).rectangle([0, h - max(4, int(6 * s)), int(round((gt / total_dur) * w)), h], fill=accent)
         proc.stdin.write(rgb.tobytes())
 
     proc.stdin.close()
@@ -342,48 +373,67 @@ def render_video(title: str, brand: str, chunks: list[dict], total_dur: float, w
         raise RuntimeError(f"ffmpeg failed:\n{err[-1000:]}")
 
 
-def generate_thumbnail(title: str, brand: str, out_jpg: Path, theme: dict) -> None:
-    font_t = load_font(118, bold=True)
-    font_b = load_font(30, bold=True)
+def generate_thumbnail(title: str, brand: str, out_jpg: Path, theme: dict, size: tuple[int, int]) -> None:
+    """Export a clean, zero-caption poster thumbnail matching the EXACT video aspect ratio."""
+    w, h = size
+    s = min(w, h) / 1080.0
+    is_landscape = w > h
+
+    font_t = load_font((96 if is_landscape else 112) * s, bold=True)
+    font_b = load_font(28 * s, bold=True)
     accent = theme["accent"]
     secondary = theme["secondary"]
 
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    t_v = np.clip((yy / H) ** 0.9, 0.0, 1.0)[:, :, None]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t_v = np.clip((yy / h) ** 0.9, 0.0, 1.0)[:, :, None]
     arr = np.array(theme["top"], dtype=np.float32)[None, None, :] * (1.0 - t_v) + np.array(theme["bot"], dtype=np.float32)[None, None, :] * t_v
     im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
 
-    gl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gl = Image.new("RGBA", (w // 2, h // 2), (0, 0, 0, 0))
     gd = ImageDraw.Draw(gl)
-    gd.ellipse([W / 2 - 340, 620, W / 2 + 340, 1300], fill=rgba(secondary, 0.42))
-    gd.ellipse([W / 2 - 190, 770, W / 2 + 190, 1150], fill=rgba(accent, 0.55))
-    gl = gl.filter(ImageFilter.GaussianBlur(70))
+    gcx = (w * 0.72 if is_landscape else w * 0.5) / 2
+    gcy = (h * 0.50 if is_landscape else h * 0.58) / 2
+    r_big = min(w, h) * 0.28 / 2
+    r_sm = min(w, h) * 0.16 / 2
+    gd.ellipse([gcx - r_big, gcy - r_big, gcx + r_big, gcy + r_big], fill=rgba(secondary, 0.48))
+    gd.ellipse([gcx - r_sm, gcy - r_sm, gcx + r_sm, gcy + r_sm], fill=rgba(accent, 0.60))
+    gl = gl.filter(ImageFilter.GaussianBlur(38)).resize((w, h), Image.Resampling.BICUBIC)
     im.alpha_composite(gl)
 
     d = ImageDraw.Draw(im)
     badge = brand.upper()
-    bw = d.textlength(badge, font=font_b) + 56
-    d.rounded_rectangle([W / 2 - bw / 2, 128, W / 2 + bw / 2, 184], radius=28, fill=(4, 14, 28, 210), outline=accent, width=3)
-    d.text((W / 2, 156), badge, font=font_b, fill=accent, anchor="mm")
+    bw = d.textlength(badge, font=font_b) + 52 * s
+    bh = 52 * s
 
-    words = title.upper().split()
-    mid = max(1, len(words) // 2)
-    l1 = " ".join(words[:mid])
-    l2 = " ".join(words[mid:])
-    d.text((W / 2, 340), l1, font=font_t, fill=(255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(0, 0, 0))
-    if l2:
-        d.text((W / 2, 470), l2, font=font_t, fill=accent, anchor="mm", stroke_width=9, stroke_fill=(0, 0, 0))
-    d.rectangle([14, 14, W - 14, H - 14], outline=rgba(accent, 0.65), width=5)
+    if is_landscape:
+        lx = w * 0.06
+        d.rounded_rectangle([lx, h * 0.10, lx + bw, h * 0.10 + bh], radius=bh / 2, fill=(4, 14, 28, 210), outline=accent, width=max(2, int(3 * s)))
+        d.text((lx + bw / 2, h * 0.10 + bh / 2), badge, font=font_b, fill=accent, anchor="mm")
+        lines = split_title(title, max_words_single=2)
+        y0 = h * 0.46
+        for i, ln in enumerate(lines):
+            d.text((lx, y0 + i * 114 * s), ln, font=font_t, fill=(255, 255, 255) if i == 0 else accent, anchor="lm", stroke_width=max(4, int(8 * s)), stroke_fill=(0, 0, 0))
+    else:
+        cx = w * 0.5
+        d.rounded_rectangle([cx - bw / 2, h * 0.07, cx + bw / 2, h * 0.07 + bh], radius=bh / 2, fill=(4, 14, 28, 210), outline=accent, width=max(2, int(3 * s)))
+        d.text((cx, h * 0.07 + bh / 2), badge, font=font_b, fill=accent, anchor="mm")
+        lines = split_title(title, max_words_single=2)
+        y0 = h * 0.22
+        for i, ln in enumerate(lines):
+            d.text((cx, y0 + i * 124 * s), ln, font=font_t, fill=(255, 255, 255) if i == 0 else accent, anchor="mm", stroke_width=max(4, int(8 * s)), stroke_fill=(0, 0, 0))
+
+    d.rectangle([int(12 * s), int(12 * s), w - int(12 * s), h - int(12 * s)], outline=rgba(accent, 0.72), width=max(3, int(5 * s)))
     im.convert("RGB").save(out_jpg, quality=94, optimize=True)
 
 
-def generate_seo(title: str, script: str, slug: str, out_txt: Path) -> None:
+def generate_seo(title: str, script: str, slug: str, ratio: str, size: tuple[int, int], out_txt: Path) -> None:
     tags = [w.lower() for w in re.findall(r"[A-Za-z0-9]+", title) if len(w) > 2]
     base_tags = ["animation video creator", "animated shorts", "short form video", "shorts", "reels", "educational shorts", "explainer video"]
     all_tags = ", ".join(dict.fromkeys(tags + base_tags))
-    hashtags = " ".join([f"#{w.capitalize()}" for w in tags[:4]] + ["#AnimatedShorts", "#ExplainerVideo", "#Shorts", "#Reels"])
+    hashtags = " ".join([f"#{w.capitalize()}" for w in tags[:4]] + ["#AnimatedVideo", "#ExplainerVideo", "#Shorts", "#Reels"])
 
     content = f"""# {title} — SEO & Publishing Pack
+Aspect Ratio: {ratio} ({size[0]}x{size[1]})
 Video: downloaded_videos/{slug}.mp4
 Thumbnail: thumbnails/{slug}_thumbnail.jpg
 
@@ -399,7 +449,7 @@ Thumbnail: thumbnails/{slug}_thumbnail.jpg
 ## 3. Caption / Description
 {script}
 
-Follow for more animated explainer shorts!
+Follow for more animated explainer videos!
 
 ## 4. Pinned Comment
 What topic should we cover next? Comment below!
@@ -418,7 +468,10 @@ async def run_pipeline(args: argparse.Namespace) -> None:
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     SEO_DIR.mkdir(parents=True, exist_ok=True)
 
-    slug = slugify(args.slug or args.title)
+    size = RATIOS[args.ratio]
+    slug_base = slugify(args.slug or args.title)
+    ratio_tag = args.ratio.replace(":", "x")
+    slug = f"{slug_base}_{ratio_tag}"
     theme = THEMES[args.theme]
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -439,19 +492,20 @@ async def run_pipeline(args: argparse.Namespace) -> None:
         mix_wav = tmp_dir / "mix.wav"
         build_audio_mix(vo_pcm, lead, total_dur, mix_wav)
 
-        print(f"3/4 Rendering {total_dur:.2f}s 1080x1920 MP4 -> {out_mp4}")
-        render_video(args.title, args.brand, chunks, total_dur, mix_wav, out_mp4, theme, ffmpeg)
+        print(f"3/4 Rendering {total_dur:.2f}s {size[0]}x{size[1]} ({args.ratio}) MP4 -> {out_mp4}")
+        render_video(args.title, args.brand, chunks, total_dur, mix_wav, out_mp4, theme, size, ffmpeg)
 
-    print(f"4/4 Saving thumbnail & SEO pack...")
-    generate_thumbnail(args.title, args.brand, out_thumb, theme)
-    generate_seo(args.title, args.script, slug, out_seo)
-    print(f"\nDONE!\n  Video:     {out_mp4}\n  Thumbnail: {out_thumb}\n  SEO Pack:  {out_seo}")
+    print(f"4/4 Saving matching {size[0]}x{size[1]} thumbnail & SEO pack...")
+    generate_thumbnail(args.title, args.brand, out_thumb, theme, size)
+    generate_seo(args.title, args.script, slug, args.ratio, size, out_seo)
+    print(f"\nDONE!\n  Video:     {out_mp4}\n  Thumbnail: {out_thumb} ({size[0]}x{size[1]})\n  SEO Pack:  {out_seo}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Automated 9:16 Animation Video Creator")
-    parser.add_argument("--title", required=True, help="Short headline / title")
+    parser = argparse.ArgumentParser(description="Automated Multi-Ratio Animation Video Creator")
+    parser.add_argument("--title", required=True, help="Video headline / title")
     parser.add_argument("--script", required=True, help="Narration script text")
+    parser.add_argument("--ratio", choices=sorted(RATIOS.keys()), default="9:16", help="Aspect ratio (default: 9:16)")
     parser.add_argument("--brand", default="ANIMATION STUDIO", help="Optional top badge / brand text")
     parser.add_argument("--theme", choices=sorted(THEMES.keys()), default="ocean", help="Visual color theme")
     parser.add_argument("--voice", default="en-US-ChristopherNeural", help="edge-tts voice name")
