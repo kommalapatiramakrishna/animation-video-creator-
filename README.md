@@ -44,7 +44,10 @@ cd animation-video-creator-
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Generate Video + Matching Thumbnail + SEO Pack (supports 9:16, 16:9, 1:1, 4:5, 4:3)
+# 3a. AUTO mode: pass ONLY a topic/prompt (auto-generates title, script & theme!)
+python src/generate_short.py --topic "How Black Holes Work" --ratio 9:16
+
+# 3b. CUSTOM mode: pass your own title & script (supports 9:16, 16:9, 1:1, 4:5, 4:3)
 python src/generate_short.py \
   --title "How Bees Make Honey" \
   --script "Did you know bees visit two million flowers just to make one pound of honey? Follow for more amazing science shorts!" \
@@ -67,8 +70,9 @@ python src/generate_short.py \
 
 | Flag | Required | Default | Description |
 | --- | --- | --- | --- |
-| `--title` | Yes | — | Video headline displayed in the hook & thumbnail |
-| `--script` | Yes | — | Narration script converted to speech & synced captions |
+| `--topic` | No* | — | Topic or prompt to **auto-generate** title, script, and theme |
+| `--title` | No* | Auto | Video headline displayed in the hook & thumbnail |
+| `--script` | No* | Auto | Narration script (optional when `--topic` is given) |
 | `--ratio` | No | `9:16` | Aspect ratio: `9:16`, `16:9`, `1:1`, `4:5`, `4:3` |
 | `--brand` | No | `ANIMATION STUDIO` | Custom top badge / brand text |
 | `--theme` | No | `ocean` | Color theme: `ocean`, `jungle`, `cosmos`, `sunset` |

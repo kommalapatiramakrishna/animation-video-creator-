@@ -168,6 +168,13 @@
         </select>
       </div>
       <div class="field">
+        <label>Topic / Prompt (Auto-Write Script)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="topicInput" type="text" placeholder="e.g. Black Holes, Why Sharks Never Sleep" />
+          <button id="autoBtn" type="button" class="btn-primary" style="white-space:nowrap;padding:10px 12px;">✨ Auto</button>
+        </div>
+      </div>
+      <div class="field">
         <label>Title / Hook</label>
         <input id="titleInput" type="text" value="HOW BEES MAKE HONEY" />
       </div>
@@ -229,6 +236,8 @@
     const ratioSelect = document.getElementById('ratioSelect');
     const ratioInfo = document.getElementById('ratioInfo');
     const titleInput = document.getElementById('titleInput');
+    const topicInput = document.getElementById('topicInput');
+    const autoBtn = document.getElementById('autoBtn');
     const scriptInput = document.getElementById('scriptInput');
     const brandInput = document.getElementById('brandInput');
     const themeSelect = document.getElementById('themeSelect');
@@ -469,6 +478,34 @@
       }
       requestAnimationFrame(loop);
     }
+
+    function autoGenerateFromTopic(rawTopic) {
+      const clean = (rawTopic || '').trim().replace(/\s+/g, ' ').replace(/[?.!]+$/, '');
+      if (!clean) { statusEl.textContent = 'Enter a topic or prompt first (e.g. "Black Holes").'; return; }
+      const low = clean.toLowerCase();
+      let theme = 'sunset';
+      if (/space|star|planet|mars|moon|galaxy|black hole|sun|universe|ai|robot|quantum|tech|code|future/.test(low)) theme = 'cosmos';
+      else if (/ocean|sea|shark|whale|octopus|fish|jellyfish|shrimp|coral|water|submarine|deep/.test(low)) theme = 'ocean';
+      else if (/forest|jungle|tree|bee|ant|tiger|lion|bird|plant|nature|animal|wildlife|rainforest/.test(low)) theme = 'jungle';
+
+      const title = /^(why|how|what|when|where)\s/i.test(clean)
+        ? `${clean.toUpperCase()}?`
+        : `THE TRUTH ABOUT ${clean.toUpperCase()}`;
+      const dur = getDuration();
+      const script = dur >= 20
+        ? `Have you ever wondered about ${clean}? Most people only see the surface, but there is an extraordinary story hiding underneath. Researchers discovered that ${clean} works with surprising precision, adapting and solving problems in ways that still amaze experts today. And here is the twist: one tiny detail inside ${clean} can change everything. Follow for more amazing explainers and comment the next topic!`
+        : `Have you ever stopped to think about ${clean}? Behind the surface lies a hidden process that works with incredible precision. Here is the twist: one tiny change inside ${clean} can change everything. Follow for more shorts!`;
+
+      titleInput.value = title;
+      scriptInput.value = script;
+      themeSelect.value = theme;
+      elapsed = 0; lastBeat = -1;
+      drawFrame(0);
+      statusEl.textContent = `Auto-generated title, script & "${theme}" theme for "${clean}"!`;
+    }
+
+    autoBtn.addEventListener('click', () => autoGenerateFromTopic(topicInput.value));
+    topicInput.addEventListener('keydown', e => { if (e.key === 'Enter') autoGenerateFromTopic(topicInput.value); });
 
     ratioSelect.addEventListener('change', () => !recording && applyRatio());
     [titleInput, scriptInput, brandInput, themeSelect, durSelect].forEach(el =>

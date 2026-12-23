@@ -77,6 +77,48 @@ THEMES = {
 }
 
 
+def auto_generate_from_topic(topic: str, duration_hint: str = "short") -> tuple[str, str, str]:
+    """Generate a punchy (title, script, theme) automatically from any topic or prompt."""
+    clean = re.sub(r"\s+", " ", topic).strip().rstrip("?.!")
+    low = clean.lower()
+
+    # Auto-pick best visual theme from topic keywords
+    if any(k in low for k in ("space", "star", "planet", "mars", "moon", "galaxy", "black hole", "sun", "universe", "ai", "robot", "quantum", "tech", "code", "future")):
+        theme = "cosmos"
+    elif any(k in low for k in ("ocean", "sea", "shark", "whale", "octopus", "fish", "jellyfish", "shrimp", "coral", "water", "submarine", "deep")):
+        theme = "ocean"
+    elif any(k in low for k in ("forest", "jungle", "tree", "bee", "ant", "tiger", "lion", "bird", "plant", "nature", "animal", "wildlife", "rainforest")):
+        theme = "jungle"
+    else:
+        theme = "sunset"
+
+    # Build a crisp curiosity-gap title
+    if low.startswith(("why ", "how ", "what ", "when ", "where ")):
+        title = f"{clean.upper()}?"
+    else:
+        title = f"THE TRUTH ABOUT {clean.upper()}"
+
+    # Build an engaging 4-beat documentary script (Hook -> Core Fact -> Twist -> CTA)
+    if duration_hint == "long":
+        script = (
+            f"Have you ever wondered about {clean}? "
+            f"Most people only see the surface, but there is an extraordinary story hiding underneath. "
+            f"Scientists and researchers have discovered that {clean} works with surprising precision, "
+            f"adapting and solving problems in ways that still amaze experts today. "
+            f"And here is the twist: the smallest details inside {clean} are often the ones that change everything. "
+            f"Once you understand how it works, you will never look at the world the same way again. "
+            f"Follow for more fascinating explainers and drop the next topic you want to explore!"
+        )
+    else:
+        script = (
+            f"Have you ever stopped to think about {clean}? "
+            f"Behind the surface lies a hidden process that works with incredible precision. "
+            f"Here is the twist: even one tiny change inside {clean} can completely transform the outcome. "
+            f"Follow for more amazing videos and comment the next topic!"
+        )
+    return title, script, theme
+
+
 def slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return s[:48] or "animated_short"
@@ -469,10 +511,19 @@ async def run_pipeline(args: argparse.Namespace) -> None:
     SEO_DIR.mkdir(parents=True, exist_ok=True)
 
     size = RATIOS[args.ratio]
-    slug_base = slugify(args.slug or args.title)
+    auto_title, auto_script, auto_theme = ("", "", args.theme)
+    if args.topic and not args.script:
+        auto_title, auto_script, auto_theme = auto_generate_from_topic(args.topic)
+    final_title = args.title or auto_title or args.topic or "Animated Video"
+    final_script = args.script or auto_script
+    if not final_script:
+        raise SystemExit("Please provide either --script or --topic.")
+    chosen_theme = args.theme if args.theme_explicit else (auto_theme if args.topic else args.theme)
+
+    slug_base = slugify(args.slug or final_title)
     ratio_tag = args.ratio.replace(":", "x")
     slug = f"{slug_base}_{ratio_tag}"
-    theme = THEMES[args.theme]
+    theme = THEMES[chosen_theme]
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
     out_mp4 = VID_DIR / f"{slug}.mp4"
@@ -481,8 +532,9 @@ async def run_pipeline(args: argparse.Namespace) -> None:
 
     with tempfile.TemporaryDirectory() as td:
         tmp_dir = Path(td)
+        print(f"Topic/Title: {final_title} | Theme: {chosen_theme} | Ratio: {args.ratio}")
         print("1/4 Synthesizing narration & word timings...")
-        _, vo_pcm, words = await synthesize_voice(args.script, args.voice, args.rate, args.pitch, tmp_dir, ffmpeg)
+        _, vo_pcm, words = await synthesize_voice(final_script, args.voice, args.rate, args.pitch, tmp_dir, ffmpeg)
         lead = 0.30
         vo_dur = len(vo_pcm) / SR
         total_dur = max(6.0, lead + vo_dur + 1.20)
@@ -493,26 +545,30 @@ async def run_pipeline(args: argparse.Namespace) -> None:
         build_audio_mix(vo_pcm, lead, total_dur, mix_wav)
 
         print(f"3/4 Rendering {total_dur:.2f}s {size[0]}x{size[1]} ({args.ratio}) MP4 -> {out_mp4}")
-        render_video(args.title, args.brand, chunks, total_dur, mix_wav, out_mp4, theme, size, ffmpeg)
+        render_video(final_title, args.brand, chunks, total_dur, mix_wav, out_mp4, theme, size, ffmpeg)
 
     print(f"4/4 Saving matching {size[0]}x{size[1]} thumbnail & SEO pack...")
-    generate_thumbnail(args.title, args.brand, out_thumb, theme, size)
-    generate_seo(args.title, args.script, slug, args.ratio, size, out_seo)
+    generate_thumbnail(final_title, args.brand, out_thumb, theme, size)
+    generate_seo(final_title, final_script, slug, args.ratio, size, out_seo)
     print(f"\nDONE!\n  Video:     {out_mp4}\n  Thumbnail: {out_thumb} ({size[0]}x{size[1]})\n  SEO Pack:  {out_seo}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Automated Multi-Ratio Animation Video Creator")
-    parser.add_argument("--title", required=True, help="Video headline / title")
-    parser.add_argument("--script", required=True, help="Narration script text")
+    parser.add_argument("--topic", default="", help="Topic or prompt (auto-generates title, script & theme if --script is omitted)")
+    parser.add_argument("--title", default="", help="Video headline / title")
+    parser.add_argument("--script", default="", help="Narration script text (optional when --topic is provided)")
     parser.add_argument("--ratio", choices=sorted(RATIOS.keys()), default="9:16", help="Aspect ratio (default: 9:16)")
     parser.add_argument("--brand", default="ANIMATION STUDIO", help="Optional top badge / brand text")
-    parser.add_argument("--theme", choices=sorted(THEMES.keys()), default="ocean", help="Visual color theme")
+    parser.add_argument("--theme", choices=sorted(THEMES.keys()), default=None, help="Visual color theme (auto-selected when using --topic)")
     parser.add_argument("--voice", default="en-US-ChristopherNeural", help="edge-tts voice name")
     parser.add_argument("--rate", default="+2%", help="Speech rate (e.g. +0%%, +6%%, -4%%)")
     parser.add_argument("--pitch", default="-5Hz", help="Speech pitch (e.g. -5Hz)")
     parser.add_argument("--slug", default="", help="Optional output filename slug")
     args = parser.parse_args()
+    args.theme_explicit = args.theme is not None
+    if args.theme is None:
+        args.theme = "ocean"
     asyncio.run(run_pipeline(args))
 
 
